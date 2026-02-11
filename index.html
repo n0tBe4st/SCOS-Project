@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCOS Project</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+.sidebar-link { display:flex; padding:12px; cursor:pointer; border-radius:8px; color:#cbd5e1; }
+.sidebar-link:hover { background:#334155; color:white; }
+.card { background:white; padding:20px; border-radius:12px; box-shadow:0 2px 6px rgba(0,0,0,0.05);}
+</style>
+</head>
+
+<body class="bg-gray-100 flex">
+<!-- Sidebar -->
+<nav class="w-64 h-screen bg-slate-900 text-white p-6 fixed">
+<h1 class="text-2xl font-bold text-blue-400 mb-8">SCOS</h1>
+<ul class="space-y-3">
+<li onclick="showPage('dashboard')" class="sidebar-link">Dashboard</li>
+<li onclick="showPage('inventory')" class="sidebar-link">Inventory</li>
+<li onclick="showPage('orders')" class="sidebar-link">Orders</li>
+<li onclick="showPage('analytics')" class="sidebar-link">Analytics</li>
+</ul>
+</nav>
+
+<!-- Main Content -->
+<main class="ml-64 p-10 w-full">
+<div id="content"></div>
+</main>
+
+<script>
+// ========== DATA ==========
+let inventory = JSON.parse(localStorage.getItem("inventory")) || [
+    { id:1, name:"Steel Rods", qty:1200, price:25 },
+    { id:2, name:"Aluminum Sheets", qty:14, price:40 }
+];
+
+let orders = JSON.parse(localStorage.getItem("orders")) || [];
+
+// ========== SAVE FUNCTION ==========
+function saveData() {
+    localStorage.setItem("inventory", JSON.stringify(inventory));
+    localStorage.setItem("orders", JSON.stringify(orders));
+}
+
+// ========== DASHBOARD ==========
+function renderDashboard() {
+    let totalValue = inventory.reduce((sum,i)=>sum+i.qty*i.price,0);
+    return `
+    <h1 class="text-3xl font-bold mb-6">Dashboard</h1>
+    <div class="grid grid-cols-3 gap-6">
+        <div class="card"><h3 class="text-gray-500">Inventory Value</h3><p class="text-2xl font-bold">$${totalValue}</p></div>
+        <div class="card"><h3 class="text-gray-500">Total Products</h3><p class="text-2xl font-bold">${inventory.length}</p></div>
+        <div class="card"><h3 class="text-gray-500">Active Orders</h3><p class="text-2xl font-bold">${orders.length}</p></div>
+    </div>
+    `;
+}
+
+// ========== INVENTORY ==========
+function renderInventory() {
+    return `
+    <div class="flex justify-between mb-6">
+        <h1 class="text-3xl font-bold">Inventory</h1>
+        <button onclick="addItem()" class="bg-blue-600 text-white px-4 py-2 rounded">+ Add Item</button>
+    </div>
+    <div class="card">
+        <table class="w-full">
+            <thead><tr class="border-b text-left"><th>Name</th><th>Qty</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+                ${inventory.map(i=>`
+                <tr class="border-b">
+                    <td class="py-3">${i.name}</td>
+                    <td>${i.qty}</td>
+                    <td>$${i.price}</td>
+                    <td class="${i.qty<20?'text-red-500':'text-green-500'}">${i.qty<20?'Low Stock':'Healthy'}</td>
+                    <td>
+                        <button onclick="createOrder(${i.id})" class="text-blue-600">Order</button> |
+                        <button onclick="deleteItem(${i.id})" class="text-red-600">Delete</button>
+                    </td>
+                </tr>`).join("")}
+            </tbody>
+        </table>
+    </div>
+    `;
+}
+
+function addItem(){
+    const name = prompt("Item Name:");
+    const qty = parseInt(prompt("Quantity:"));
+    const price = parseFloat(prompt("Price:"));
+    if(!name || isNaN(qty) || isNaN(price)) return;
+    inventory.push({id:Date.now(), name, qty, price});
+    saveData();
+    showPage('inventory');
+}
+
+function deleteItem(id){
+    inventory = inventory.filter(i=>i.id!==id);
+    saveData();
+    showPage('inventory');
+}
+
+// ========== ORDERS ==========
+function renderOrders(){
+    return `
+    <h1 class="text-3xl font-bold mb-6">Orders</h1>
+    <div class="card">
+        ${orders.length===0?"No Orders Yet":
+        orders.map(o=>`
+            <div class="border-b py-4">
+                <strong>${o.name}</strong> - $${o.total}
+                <p>Status: ${o.status}</p>
+                <button onclick="advanceOrder(${o.id})" class="mt-2 bg-indigo-600 text-white px-3 py-1 rounded">Advance Status</button>
+            </div>
+        `).join("")}
+    </div>
+    `;
+}
+
+function createOrder(id){
+    const item = inventory.find(i=>i.id===id);
+    if(!item) return;
+    orders.push({id:Date.now(), name:item.name, total:item.price, status:"Processing"});
+    saveData();
+    showPage('orders');
+}
+
+function advanceOrder(id){
+    const order = orders.find(o=>o.id===id);
+    if(order.status==="Processing") order.status="Shipped";
+    else if(order.status==="Shipped") order.status="Delivered";
+    else order.status="Completed";
+    saveData();
+    showPage('orders');
+}
+
+// ========== ANALYTICS ==========
+function renderAnalytics(){
+    let lowStock = inventory.filter(i=>i.qty<20).length;
+    return `<h1 class="text-3xl font-bold mb-6">Analytics</h1>
+    <div class="card">
+        <p>Low Stock Items: <strong>${lowStock}</strong></p>
+        <p>Total Orders Processed: <strong>${orders.length}</strong></p>
+    </div>`;
+}
+
+// ========== ROUTER ==========
+function showPage(page){
+    if(page==="dashboard") content.innerHTML=renderDashboard();
+    if(page==="inventory") content.innerHTML=renderInventory();
+    if(page==="orders") content.innerHTML=renderOrders();
+    if(page==="analytics") content.innerHTML=renderAnalytics();
+}
+
+// Load dashboard initially
+showPage('dashboard');
+</script>
+
+</body>
+</html>
